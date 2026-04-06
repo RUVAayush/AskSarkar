@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required) - Unique identifier for the user.
+    //   - name: string (required) - User's full name.
+    //   - email: string (required, email format) - User's email address.
+    //   - createdAt: string (required, ISO 8601) - Timestamp of account creation.
+    //
+    // Collection: chats
+    // Document ID: {chatId}
+    // Fields:
+    //   - userId: string (required) - UID of the user who owns the chat.
+    //   - messages: list (required) - Array of message objects {role, content, timestamp}.
+    //   - createdAt: string (required, ISO 8601) - Timestamp of chat creation.
+    //
+    // Collection: queries
+    // Document ID: {queryId}
+    // Fields:
+    //   - queryText: string (required) - The text of the query.
+    //   - timestamp: string (required, ISO 8601) - Timestamp of the query.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'name', 'email', 'createdAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidChat(data) {
+      return data.keys().hasAll(['userId', 'messages', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'messages', 'createdAt']) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.messages is list && data.messages.size() < 100 &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidQuery(data) {
+      return data.keys().hasAll(['queryText', 'timestamp']) &&
+             data.keys().hasOnly(['queryText', 'timestamp']) &&
+             data.queryText is string && data.queryText.size() > 0 && data.queryText.size() < 1000 &&
+             isValidDateString(data.timestamp);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) &&
+                    request.resource.data.uid == resource.data.uid &&
+                    request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    match /chats/{chatId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidChat(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid &&
+                    isValidChat(request.resource.data) &&
+                    request.resource.data.userId == resource.data.userId &&
+                    request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /queries/{queryId} {
+      allow create: if isValidQuery(request.resource.data);
+      // No read/update/delete for anonymous queries
+    }
+  }
+}

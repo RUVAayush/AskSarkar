@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "users": {
+      "title": "User Profile",
+      "description": "Stores user profile information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique identifier for the user." },
+        "name": { "type": "string", "description": "User's full name." },
+        "email": { "type": "string", "format": "email", "description": "User's email address." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of account creation." }
+      },
+      "required": ["uid", "name", "email", "createdAt"]
+    },
+    "chats": {
+      "title": "Chat Session",
+      "description": "Stores chat history for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the user who owns the chat." },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": { "type": "string", "enum": ["user", "model"] },
+              "content": { "type": "string" },
+              "timestamp": { "type": "string", "format": "date-time" }
+            },
+            "required": ["role", "content", "timestamp"]
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "messages", "createdAt"]
+    },
+    "queries": {
+      "title": "Query Analytics",
+      "description": "Optional analytics for user queries.",
+      "type": "object",
+      "properties": {
+        "queryText": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["queryText", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "users",
+      "description": "User profile document."
+    },
+    "/chats/{chatId}": {
+      "schema": "chats",
+      "description": "Chat session document."
+    },
+    "/queries/{queryId}": {
+      "schema": "queries",
+      "description": "Anonymous query tracking."
+    }
+  }
+}
